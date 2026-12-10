@@ -1378,8 +1378,11 @@ def _get_menu_items(app) -> list:
         items.append(("menu-voice", _voice_menu_label(get_voice())))
     if display_control_available():
         items.append(("menu-display", "Display"))
-    from ..settings import get_trackpad_enabled
+    from ..settings import get_cursor_style, get_trackpad_enabled
+    from ..trackpad import CURSOR_STYLES
     items.append(("menu-trackpad", f"Trackpad: {'On' if get_trackpad_enabled() else 'Off'}"))
+    cursor_name = dict(CURSOR_STYLES).get(get_cursor_style(), "Classic Arrow")
+    items.append(("menu-cursor", f"Cursor: {cursor_name}"))
     items.append(("sec-advanced", "Advanced"))
     items.append(("menu-parent-pin", "Parent PIN: On" if get_parent_pin() else "Parent PIN: Off"))
     items.append(("menu-shell", "Open Terminal"))
@@ -1507,7 +1510,7 @@ class ParentMenu(Overlay):
             "menu-purple-packs": lambda: self.app.push(PurplePacksScreen(self.app), on_close=lambda _: self._relabel("menu-purple-packs", _purple_packs_label())),
             "menu-all-caps": self._open_all_caps,
             "menu-parent-pin": self._open_parent_pin, "menu-display": lambda: self.app.push(DisplaySettingsScreen(self.app)),
-            "menu-trackpad": self._toggle_trackpad,
+            "menu-trackpad": self._toggle_trackpad, "menu-cursor": self._open_cursor_style,
             "menu-volume": self._open_volume, "menu-voice": self._open_voice,
             "menu-language": self._open_language, "menu-second-language": self._open_second_language,
             "menu-install": self._install_to_disk, "menu-rename": self._rename_computer,
@@ -1532,6 +1535,23 @@ class ParentMenu(Overlay):
         self._relabel("menu-trackpad", f"Trackpad: {'On' if enabled else 'Off'}")
         if hasattr(self.app, "set_trackpad_enabled"):
             self.app.set_trackpad_enabled(enabled)
+
+    def _open_cursor_style(self):
+        from ..settings import get_cursor_style, set_cursor_style
+        from ..trackpad import CURSOR_STYLES
+        cur = get_cursor_style()
+        picker = Picker(self.app, options=CURSOR_STYLES)
+        picker.title = "Cursor Style"
+        picker.selected = next((i for i, (val, _) in enumerate(CURSOR_STYLES) if val == cur), 0)
+
+        def on_pick(val):
+            if val:
+                set_cursor_style(val)
+                if hasattr(self.app, "set_cursor_style"):
+                    self.app.set_cursor_style(val)
+                self._relabel("menu-cursor", f"Cursor: {dict(CURSOR_STYLES).get(val, 'Classic Arrow')}")
+
+        self.app.push(picker, on_close=on_pick)
 
     # --- item handlers ---
     def _open_rooms(self):

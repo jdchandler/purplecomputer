@@ -152,11 +152,13 @@ class PurpleApp:
         self._lit_arrow = self._lit_arrow_timer = None
         self._held_char = self.held_letter = self._letter_hold_timer = None
         self._sticky_shift_timer = None
-        from .settings import get_trackpad_enabled
+        from .settings import get_cursor_style, get_trackpad_enabled
         self._evdev_reader = self._power_button_reader = self._lid_switch_reader = None
         self._trackpad_reader = None
         self._trackpad_enabled = get_trackpad_enabled()
+        self._cursor_style = get_cursor_style()
         self._pointer_pos: tuple[int, int] | None = None
+        self._pointer_down = False
         self._frame_stats = FrameStats(self.g)
         self._wake = self._loop_thread = None   # set by the render loop; invalidate() wakes it
         self._lid_close_time = None
@@ -1609,12 +1611,20 @@ class PurpleApp:
             self._pointer_pos = None
             self.invalidate()
 
+    def set_cursor_style(self, style: str) -> None:
+        self._cursor_style = style
+        self.invalidate()
+
     def _on_pointer_move(self, x: int, y: int) -> None:
         self._pointer_pos = (x, y)
         self._record_user_activity()
+        if self._pointer_down and not self._overlays and hasattr(self.room, "handle_drag"):
+            self.room.handle_drag((x, y))
         self.invalidate()
 
     def _on_pointer_click(self, x: int, y: int, is_down: bool) -> None:
+        self._pointer_pos = (x, y)
+        self._pointer_down = is_down
         self._record_user_activity()
         if not is_down:
             return
@@ -1623,6 +1633,8 @@ class PurpleApp:
                 asyncio.get_running_loop().create_task(self.top.handle_click((x, y)))
             except RuntimeError:
                 pass
+        elif not self._overlays and hasattr(self.room, "handle_click"):
+            self.room.handle_click((x, y), is_down)
 
     def _show_brightness_hint(self):
         self._hint("Go to the Parent Menu to change brightness")
@@ -2093,7 +2105,7 @@ class PurpleApp:
         self._draw_toasts()
         if self._trackpad_enabled and self._pointer_pos is not None:
             from .trackpad import draw_cursor
-            draw_cursor(g.surface, *self._pointer_pos)
+            draw_cursor(g.surface, *self._pointer_pos, style=self._cursor_style)
 
     def arrow_chip_hint(self) -> str:
         """The room's arrow hint for its header row; the code panel says its own under its input."""

@@ -62,12 +62,12 @@ def test_set_kbd_level(tmp_path, monkeypatch):
     assert kbd.read_text() == "0"
 
 
-def test_chromebook_f6_f7_map_to_brightness_actions():
+def test_chromebook_f5_f6_map_to_brightness_actions():
     from purplecomputer.input import KeyCode, RawKeyEvent
     from purplecomputer.keyboard import KeyboardStateMachine
 
     sm = KeyboardStateMachine()
-    down = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F6, is_down=True, timestamp=1.0))
-    up = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F7, is_down=True, timestamp=2.0))
+    down = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F5, is_down=True, timestamp=1.0))
+    up = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F6, is_down=True, timestamp=2.0))
     assert any(getattr(a, "action", None) == "brightness_down" for a in down)
     assert any(getattr(a, "action", None) == "brightness_up" for a in up)

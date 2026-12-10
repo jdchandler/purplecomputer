@@ -33,19 +33,76 @@ def _is_pointer_device(dev) -> bool:
     return bool(has_abs_xy and has_touch_or_btn)
 
 
-def draw_cursor(surface: pygame.Surface, x: int, y: int) -> None:
-    """Draw a high-contrast arrow cursor at (x, y)."""
-    scale = max(1.0, surface.get_height() / 900.0)
+CURSOR_STYLES = [
+    ("arrow", "Classic Arrow"),
+    ("christmas_tree", "Christmas Tree"),
+    ("star", "Gold Star"),
+    ("heart", "Heart"),
+    ("rocket", "Rocket"),
+]
+
+
+def draw_cursor(surface: pygame.Surface, x: int, y: int, style: str = "arrow") -> None:
+    """Draw a high-contrast cursor at (x, y) with hotspot at (x, y)."""
+    s = max(1.0, surface.get_height() / 900.0)
+    outline = max(2, round(2 * s))
+    if style == "christmas_tree":
+        # Trunk
+        trunk = pygame.Rect(x - round(2 * s), y + round(20 * s), round(5 * s), round(5 * s))
+        pygame.draw.rect(surface, (110, 68, 35), trunk)
+        # Tree tiers (hotspot at top star)
+        tiers = [
+            [(x, y + round(2 * s)), (x - round(7 * s), y + round(10 * s)), (x + round(7 * s), y + round(10 * s))],
+            [(x, y + round(7 * s)), (x - round(10 * s), y + round(16 * s)), (x + round(10 * s), y + round(16 * s))],
+            [(x, y + round(12 * s)), (x - round(12 * s), y + round(21 * s)), (x + round(12 * s), y + round(21 * s))],
+        ]
+        for pts in tiers:
+            pygame.draw.polygon(surface, (20, 40, 20), pts, width=outline)
+            pygame.draw.polygon(surface, (38, 156, 68), pts)
+        # Ornaments & star at tip
+        for ox, oy, col in ((0, 0, (255, 220, 60)), (-4, 14, (235, 65, 65)), (4, 17, (80, 170, 255)), (-2, 19, (255, 220, 60))):
+            pygame.draw.circle(surface, col, (x + round(ox * s), y + round(oy * s)), max(2, round(2.2 * s)))
+        return
+    if style == "star":
+        cx, cy = x + round(10 * s), y + round(10 * s)
+        r_out, r_in = 11 * s, 5 * s
+        import math
+        pts = []
+        for i in range(10):
+            ang = math.radians(-90 + i * 36)
+            r = r_out if i % 2 == 0 else r_in
+            pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+        pygame.draw.polygon(surface, (60, 40, 10), pts, width=outline)
+        pygame.draw.polygon(surface, (255, 212, 59), pts)
+        return
+    if style == "heart":
+        r = max(3, round(5 * s))
+        cx, cy = x + round(8 * s), y + round(6 * s)
+        pts = [(cx - 2 * r, cy), (cx, cy + round(2.4 * r)), (cx + 2 * r, cy)]
+        pygame.draw.circle(surface, (230, 57, 110), (cx - r + 1, cy), r)
+        pygame.draw.circle(surface, (230, 57, 110), (cx + r - 1, cy), r)
+        pygame.draw.polygon(surface, (230, 57, 110), pts)
+        return
+    if style == "rocket":
+        body = [(x, y), (x + round(6 * s), y + round(7 * s)), (x + round(6 * s), y + round(18 * s)),
+                (x - round(6 * s), y + round(18 * s)), (x - round(6 * s), y + round(7 * s))]
+        pygame.draw.polygon(surface, (20, 14, 30), body, width=outline)
+        pygame.draw.polygon(surface, (240, 240, 250), body)
+        nose = [(x, y), (x + round(5 * s), y + round(6 * s)), (x - round(5 * s), y + round(6 * s))]
+        pygame.draw.polygon(surface, (230, 70, 70), nose)
+        flame = [(x - round(3 * s), y + round(18 * s)), (x + round(3 * s), y + round(18 * s)), (x, y + round(24 * s))]
+        pygame.draw.polygon(surface, (255, 165, 40), flame)
+        return
     pts = [
         (x, y),
-        (x, y + round(18 * scale)),
-        (x + round(5 * scale), y + round(14 * scale)),
-        (x + round(9 * scale), y + round(22 * scale)),
-        (x + round(12 * scale), y + round(20 * scale)),
-        (x + round(8 * scale), y + round(13 * scale)),
-        (x + round(14 * scale), y + round(13 * scale)),
+        (x, y + round(18 * s)),
+        (x + round(5 * s), y + round(14 * s)),
+        (x + round(9 * s), y + round(22 * s)),
+        (x + round(12 * s), y + round(20 * s)),
+        (x + round(8 * s), y + round(13 * s)),
+        (x + round(14 * s), y + round(13 * s)),
     ]
-    pygame.draw.polygon(surface, (20, 14, 30), pts, width=max(2, round(2 * scale)))
+    pygame.draw.polygon(surface, (20, 14, 30), pts, width=outline)
     pygame.draw.polygon(surface, (255, 255, 255), pts)
 
 

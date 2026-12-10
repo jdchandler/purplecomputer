@@ -42,7 +42,37 @@ def test_trackpad_reader_move_and_draw_cursor():
     assert moves[-1] == (799, 0)
 
     surf = pygame.Surface((800, 600))
-    draw_cursor(surf, reader.x, reader.y)
+    for style, _ in [("arrow", ""), ("christmas_tree", ""), ("star", ""), ("heart", ""), ("rocket", "")]:
+        draw_cursor(surf, reader.x, reader.y, style=style)
+
+
+def test_cursor_style_picker_and_art_room_click(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "SETTINGS_FILE", tmp_path / "settings.json")
+
+    async def go():
+        app = make_app()
+        app.action_parent_menu()
+        menu = app.top
+        menu.selected = [i for i, _ in menu.items].index("menu-cursor")
+        await press(app, "enter")
+        picker = app.top
+        picker.selected = 1  # christmas_tree
+        await press(app, "enter")
+        assert settings.get_cursor_style() == "christmas_tree"
+        assert app._cursor_style == "christmas_tree"
+        await press(app, "escape")
+
+        app.action_switch_room("art")
+        app._draw()
+        art = app.room
+        ox, oy = art._origin
+        c = art._cell
+        assert art.handle_click((ox + c * 2 + 2, oy + c * 3 + 2), True) is True
+        assert (2, 3) in art._painted_positions
+        assert art.handle_drag((ox + c * 3 + 2, oy + c * 3 + 2)) is True
+        assert (3, 3) in art._painted_positions
+
+    run(go())
 
 
 def test_display_slider_click_updates_backlight(tmp_path, monkeypatch):

@@ -34,11 +34,12 @@ _defaults = {
     "kid": "",                   # Who's playing: "" or one of kids
     "pack_kids": {},             # Purple Packs just for one kid: pack id -> kid; the rest are for everyone
     "trackpad_enabled": False,   # Hard toggle in Parent Menu: enable pointer/trackpad cursor & clicks
+    "cursor_style": "arrow",     # Pointer cursor style: arrow, christmas_tree, star, heart, rocket
 }
 
 # Kept in SETTINGS_FILE for every kid; the rest is each kid's own (the first kid's also lives there).
 SHARED = {"kids", "kid", "pack_kids", "packs_added", "rooms_on", "parent_pin", "volume_level", "volume_lock",
-          "voice", "secret_unlocked", "trackpad_enabled"}
+          "voice", "secret_unlocked", "trackpad_enabled", "cursor_style"}
 
 
 def _read(path: Path) -> dict:
@@ -206,6 +207,17 @@ def get_trackpad_enabled() -> bool:
 def set_trackpad_enabled(enabled: bool) -> None:
     settings = load_settings()
     settings["trackpad_enabled"] = bool(enabled)
+    save_settings(settings)
+
+
+def get_cursor_style() -> str:
+    """Selected trackpad cursor style."""
+    return str(load_settings().get("cursor_style") or "arrow")
+
+
+def set_cursor_style(style: str) -> None:
+    settings = load_settings()
+    settings["cursor_style"] = style
     save_settings(settings)
 
 

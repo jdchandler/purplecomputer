@@ -451,6 +451,40 @@ class ArtRoom(Room):
     def _paint_at_cursor(self):
         self._paint_at((self._cursor_x, self._cursor_y))
 
+    def _cell_at_pixel(self, pos: tuple[int, int]) -> tuple[int, int] | None:
+        origin = getattr(self, "_origin", None)
+        c = getattr(self, "_cell", 0)
+        if not origin or c <= 0:
+            return None
+        ox, oy = origin
+        gx = (pos[0] - ox) // c
+        gy = (pos[1] - oy) // c
+        if 0 <= gx < COLS and 0 <= gy < ROWS:
+            return (gx, gy)
+        return None
+
+    def handle_click(self, pos: tuple[int, int], is_down: bool) -> bool:
+        if not is_down:
+            return False
+        cell = self._cell_at_pixel(pos)
+        if cell is None:
+            return False
+        self._cursor_x, self._cursor_y = cell
+        if self._paint_mode:
+            self._paint_at(cell)
+        self.app.invalidate()
+        return True
+
+    def handle_drag(self, pos: tuple[int, int]) -> bool:
+        cell = self._cell_at_pixel(pos)
+        if cell is None or cell == (self._cursor_x, self._cursor_y):
+            return False
+        self._cursor_x, self._cursor_y = cell
+        if self._paint_mode:
+            self._paint_at(cell)
+        self.app.invalidate()
+        return True
+
     def _paint_at(self, pos):
         cell = self._grid.get(pos)
         under = self._get_cell_bg(pos) if pos in self._painted_positions else None
