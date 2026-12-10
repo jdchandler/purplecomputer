@@ -389,3 +389,24 @@ def test_pi_without_wake_never_halts(monkeypatch, tmp_path, model, wakeable):
             assert power_manager.manual_off_hint() == "You can unplug Purple now"
     finally:
         power_manager.can_power_back_on.__dict__.pop("_cached", None)
+
+
+def test_find_battery_skips_device_scope_battery(monkeypatch, tmp_path):
+    from purplecomputer import power_manager
+
+    stylus = tmp_path / "hid-wacom-battery"
+    stylus.mkdir()
+    (stylus / "type").write_text("Battery\n")
+    (stylus / "capacity").write_text("0\n")
+    (stylus / "scope").write_text("Device\n")
+
+    system = tmp_path / "BAT0"
+    system.mkdir()
+    (system / "type").write_text("Battery\n")
+    (system / "capacity").write_text("61\n")
+    (system / "scope").write_text("System\n")
+
+    monkeypatch.setattr(power_manager, "POWER_SUPPLY_PATH", str(tmp_path))
+    pm = PowerManager()
+    assert pm._battery_path == str(system)
+    assert pm.get_battery_status() == (61, False)

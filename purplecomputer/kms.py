@@ -66,6 +66,7 @@ def _load_drm():
     drm.drmModeGetResources.restype = ctypes.POINTER(Resources)
     drm.drmModeGetConnector.restype = ctypes.POINTER(Connector)
     drm.drmModeGetEncoder.restype = ctypes.POINTER(Encoder)
+    drm.drmModeDirtyFB.argtypes = [ctypes.c_int, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32]
     return drm
 
 
@@ -82,6 +83,7 @@ class DumbDisplay:
         fb_id = ctypes.c_uint32()
         self._check("drmModeAddFB", drm.drmModeAddFB(
             self.fd, *self.size, 24, 32, self.pitch, handle, ctypes.byref(fb_id)))
+        self.fb_id = fb_id.value
         self.pixels = self._map(handle, length)
         connector = ctypes.c_uint32(connector_id)
         self._check("drmModeSetCrtc", drm.drmModeSetCrtc(
@@ -157,6 +159,8 @@ class DumbDisplay:
     def present(self):
         raw = self._frame.get_buffer().raw
         self.pixels[:len(raw)] = raw
+        # Required on Intel i915 eDP (PSR/FBC) so mmap writes flush to the panel.
+        self.drm.drmModeDirtyFB(self.fd, self.fb_id, None, 0)
 
 
 def open_display(log=print, master_wait=MASTER_WAIT_SECONDS):

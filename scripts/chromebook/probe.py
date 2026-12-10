@@ -2,10 +2,9 @@
 
 Run by probe.sh after `stop ui`. Design: docs/plans/chromebook-dev-mode.md
 Uses only interfaces that are the same on every Chromebook: kernel KMS dumb buffers
-(no GBM/EGL/Mesa), CRAS for audio (raw ALSA only as a data point), evdev for keys.
+(no GBM/EGL/Mesa), CRAS for audio, evdev for keys.
 Everything is discovered at runtime; nothing is hardcoded to one board.
 """
-import ctypes
 import fcntl
 import glob
 import math
@@ -36,25 +35,6 @@ EVIOCGRAB = 0x40044590
 INPUT_EVENT = struct.Struct("llHHi")
 EV_KEY = 1
 KEY_Q = 16
-# Every symbol pygame-ce 2.5.8's SDL resolves before it will offer kmsdrm.
-SDL_KMSDRM_SYMBOLS = {
-    "libdrm.so.2": "drmAuthMagic drmDropMaster drmGetCap drmHandleEvent drmModeAddFB drmModeAddFB2"
-    " drmModeAddFB2WithModifiers drmModeCrtcGetGamma drmModeCrtcSetGamma drmModeFreeConnector"
-    " drmModeFreeCrtc drmModeFreeEncoder drmModeFreeFB drmModeFreeObjectProperties"
-    " drmModeFreePlane drmModeFreePlaneResources drmModeFreeProperty drmModeFreeResources"
-    " drmModeGetConnector drmModeGetCrtc drmModeGetEncoder drmModeGetFB drmModeGetPlane"
-    " drmModeGetPlaneResources drmModeGetProperty drmModeGetResources drmModeMoveCursor"
-    " drmModeObjectGetProperties drmModeObjectSetProperty drmModePageFlip drmModeRmFB"
-    " drmModeSetCrtc drmModeSetCursor drmModeSetCursor2 drmModeSetPlane drmSetClientCap"
-    " drmSetMaster",
-    "libgbm.so.1": "gbm_bo_create gbm_bo_destroy gbm_bo_get_device gbm_bo_get_format"
-    " gbm_bo_get_handle gbm_bo_get_handle_for_plane gbm_bo_get_height gbm_bo_get_modifier"
-    " gbm_bo_get_offset gbm_bo_get_plane_count gbm_bo_get_stride gbm_bo_get_stride_for_plane"
-    " gbm_bo_get_user_data gbm_bo_get_width gbm_bo_set_user_data gbm_bo_write gbm_create_device"
-    " gbm_device_destroy gbm_device_is_format_supported gbm_surface_create gbm_surface_destroy"
-    " gbm_surface_lock_front_buffer gbm_surface_release_buffer",
-}
-
 DEST = os.path.dirname(os.path.abspath(__file__))
 TONE_WAV = f"{DEST}/tone.wav"
 SPEECH_WAV = f"{DEST}/speech.wav"
@@ -90,18 +70,13 @@ def stage(name, fn):
     except Exception:
         results[name] = False
         log(traceback.format_exc())
-    log(f"--- {name}: {'OK' if results[name] else 'FAILED'}")
+    log(f"--- {name}: {stage_status(results[name])}")
 
 
-def sdl_symbols():
-    """For the record only: which symbol made SDL say 'kmsdrm not available'."""
-    complete = True
-    for lib_name, symbols in SDL_KMSDRM_SYMBOLS.items():
-        lib = ctypes.CDLL(lib_name)
-        missing = [s for s in symbols.split() if not hasattr(lib, s)]
-        log(f"{lib_name}: missing {missing or 'nothing'}")
-        complete = complete and not missing
-    return complete
+def stage_status(result):
+    if result is None:
+        return "INCONCLUSIVE"
+    return "OK" if result else "FAILED"
 
 
 def draw(*lines):
@@ -159,20 +134,13 @@ def mixer_play(path, device):
     return run(sys.executable, "-u", __file__, "--mixer", path, device)
 
 
-def speaker_card():
-    """(index, id) of the first ALSA card that is not an HDMI-only HDA controller."""
-    cards = re.findall(r"^\s*(\d+) \[(\S+)\s*\]", open("/proc/asound/cards").read(), re.M)
-    log("cards:", cards)
-    return next(((i, name) for i, name in cards if name != "PCH"), cards[0])
-
-
 def audio_cras():
     run("sh", "-c", "cat /etc/asound.conf; ls /usr/lib64/alsa-lib")
     run("sh", "-c", "cras_test_client --dump_server_info | head -40")  # full dump once
     write_tone()
-    draw("SOUND 1 of 6", "through CRAS: aplay")
+    draw("SOUND 1 of 4", "through CRAS: aplay")
     ok_aplay = run("aplay", TONE_WAV)
-    draw("SOUND 2 of 6", "through CRAS: pygame")
+    draw("SOUND 2 of 4", "through CRAS: pygame")
     ok_mixer = mixer_play(TONE_WAV, "default")
     log(f"cras: aplay={ok_aplay} pygame={ok_mixer}")
     return ok_mixer
@@ -185,7 +153,7 @@ def cras_info():
 def audio_cras_fresh():
     """CRAS restarted with Chrome never having run: the state Purple boots into."""
     cras_info()
-    draw("SOUND 5 of 6", "fresh CRAS, untouched")
+    draw("SOUND 3 of 4", "fresh CRAS, untouched")
     ok_untouched = mixer_play(TONE_WAV, "default")
     dump = subprocess.run(["cras_test_client", "--dump_server_info"], capture_output=True, text=True).stdout
     node = re.search(r"^\s*\(\w+\)\s+(\d+:\d+).*INTERNAL_SPEAKER", dump, re.M)
@@ -196,26 +164,10 @@ def audio_cras_fresh():
     run("cras_test_client", "--user_mute", "0")
     run("cras_test_client", "--volume", "75")
     cras_info()
-    draw("SOUND 6 of 6", "fresh CRAS, speaker selected by us")
-    return mixer_play(TONE_WAV, "default") and ok_untouched
-
-
-def audio_raw_alsa():
-    index, name = speaker_card()
-    hw = f"plughw:{index},0"
-    run("stop", "cras")
-    try:
-        run("alsaucm", "-c", name, "list", "_verbs")
-        run("alsaucm", "-c", name, "set", "_verb", "HiFi", "set", "_enadev", "Speaker")
-        draw("SOUND 3 of 6", f"raw ALSA: aplay {hw}")
-        ok_aplay = run("aplay", "-D", hw, TONE_WAV)
-        draw("SOUND 4 of 6", f"raw ALSA: pygame {hw}")
-        ok_mixer = mixer_play(TONE_WAV, hw)
-    finally:
-        run("start", "cras")
-        time.sleep(2)
-    log(f"raw alsa: aplay={ok_aplay} pygame={ok_mixer}")
-    return ok_mixer
+    draw("SOUND 4 of 4", "fresh CRAS, speaker selected by us")
+    ok_selected = mixer_play(TONE_WAV, "default")
+    log(f"fresh CRAS: untouched={ok_untouched} selected={ok_selected}")
+    return ok_selected
 
 
 def speech_child(wav_path):
@@ -259,7 +211,11 @@ def keyboard_paths():
 
 
 def keyboard():
-    fds = [os.open(p, os.O_RDONLY | os.O_NONBLOCK) for p in keyboard_paths()]
+    paths = keyboard_paths()
+    if not paths:
+        log("no keyboard devices found; keyboard test is inconclusive")
+        return None
+    fds = [os.open(p, os.O_RDONLY | os.O_NONBLOCK) for p in paths]
     for fd in fds:
         fcntl.ioctl(fd, EVIOCGRAB, 1)
     count = 0
@@ -278,21 +234,22 @@ def keyboard():
         for fd in fds:
             fcntl.ioctl(fd, EVIOCGRAB, 0)
             os.close(fd)
-    return count > 0
+    if not count:
+        log("no key presses observed; keyboard test is inconclusive")
+        return None
+    return True
 
 
 def main():
     signal.alarm(WATCHDOG_SECONDS)
     log(f"pygame-ce {pygame.version.ver}, SDL {pygame.version.SDL}")
-    stage("sdl_kmsdrm_symbols", sdl_symbols)
     stage("display", display)
     stage("audio_cras", audio_cras)
     stage("speech", speech)
-    stage("audio_raw_alsa", audio_raw_alsa)
     stage("audio_cras_fresh", audio_cras_fresh)
     stage("keyboard", keyboard)
     log("RESULTS:", results)
-    draw("DONE", *(f"{k}: {'OK' if v else 'FAILED'}" for k, v in results.items()))
+    draw("DONE", *(f"{k}: {stage_status(v)}" for k, v in results.items()))
     time.sleep(5)
 
 

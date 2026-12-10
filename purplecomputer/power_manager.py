@@ -88,6 +88,7 @@ _POWERD_ACTIVITY = ["dbus-send", "--system", "--type=method_call", "--dest=org.c
 _CHARGER_SMOOTH_COUNT = 2
 
 DEVICE_TREE_MODEL = "/proc/device-tree/model"
+POWER_SUPPLY_PATH = "/sys/class/power_supply"
 # Only the Pi 5 family has a button that turns a halted board back on
 _PI_WAKEABLE = ("Raspberry Pi 5", "Raspberry Pi 500", "Raspberry Pi Compute Module 5")
 
@@ -300,21 +301,28 @@ class PowerManager:
     def _find_battery(self) -> None:
         """Find a battery in /sys/class/power_supply/ (naming varies)."""
         try:
-            power_supply_path = "/sys/class/power_supply"
-            if not os.path.exists(power_supply_path):
-                return
-            for entry in os.listdir(power_supply_path):
-                entry_path = os.path.join(power_supply_path, entry)
-                try:
-                    with open(os.path.join(entry_path, "type")) as f:
-                        if f.read().strip() == "Battery":
-                            if os.path.exists(os.path.join(entry_path, "capacity")):
-                                self._battery_path = entry_path
-                                return
-                except (IOError, OSError, PermissionError):
-                    continue
+            entries = os.listdir(POWER_SUPPLY_PATH) if os.path.exists(POWER_SUPPLY_PATH) else []
         except (IOError, OSError, PermissionError):
-            pass
+            return
+
+        for entry in entries:
+            entry_path = os.path.join(POWER_SUPPLY_PATH, entry)
+            try:
+                with open(os.path.join(entry_path, "type")) as f:
+                    if f.read().strip() != "Battery":
+                        continue
+                if not os.path.exists(os.path.join(entry_path, "capacity")):
+                    continue
+                try:
+                    with open(os.path.join(entry_path, "scope")) as f:
+                        if f.read().strip().lower() == "device":
+                            continue
+                except FileNotFoundError:
+                    pass
+                self._battery_path = entry_path
+                return
+            except (IOError, OSError, PermissionError):
+                continue
 
     def _read_battery_raw(self) -> Optional[tuple[int, bool]]:
         """Read battery (percentage, charging). Returns None on error."""

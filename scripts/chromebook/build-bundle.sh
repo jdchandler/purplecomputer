@@ -13,6 +13,14 @@ EMOJI_URL=https://github.com/googlefonts/noto-emoji/raw/main/2D/fonts/NotoColorE
 FLITE_VOICE=cmu_us_lnh.flitevox
 FLITE_VOICE_URL=http://festvox.org/flite/packed/flite-2.3/voices/$FLITE_VOICE
 FLITE_VOICE_SHA=d3fb6b1c4f781fc5c9b1ea5efdc8c46c1ce5e74cf349cd78c1fae3c0e19d7c9f
+# Pinned conda-forge GCC 12.2 runtime DSOs (libstdc++ GLIBCXX_3.4.30 / libgcc_s) for ChromeOS
+# glibc/libstdc++ compatibility (onnxruntime / piper).
+LIBGCC_URL=https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-12.2.0-h65d4601_19.tar.bz2
+LIBGCC_SHA=32c1665e07d55c9e26e5f2c6a58228d86d7fd0c7417d0b050c567a7bfd3fc798
+LIBSTDCXX_URL=https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-ng-12.2.0-h46fd767_19.tar.bz2
+LIBSTDCXX_SHA=672d7b4184f6a50354701fe689d11d9f385efaee30e6a9342a04064963229b41
+COPYING3_URL=https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-12.2.0/COPYING3
+COPYING_RUNTIME_URL=https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-12.2.0/COPYING.RUNTIME
 PYTHON_PATTERN='cpython-3\\.12.*x86_64-unknown-linux-gnu-install_only_stripped'
 
 fetch() { [ -s "$1" ] || curl -fsSL -o "$1" "$2"; }
@@ -30,6 +38,29 @@ build_flite() {
     fi
     strip -o "$DEST/flite" "$work/bin/flite"
     rm -rf "$work"
+}
+
+fetch_gcc_runtime() {
+    local work
+    mkdir -p "$DEST/lib" "$DEST/licenses/gcc-runtime"
+    if [ ! -s "$DEST/lib/libgcc_s.so.1" ] || [ ! -s "$DEST/lib/libstdc++.so.6" ] \
+        || [ ! -s "$DEST/licenses/gcc-runtime/libgcc-runtime-exception.txt" ] \
+        || [ ! -s "$DEST/licenses/gcc-runtime/libstdc++-runtime-exception.txt" ]; then
+        work="$(mktemp -d)"
+        curl -fsSL -o "$work/libgcc.tar.bz2" "$LIBGCC_URL"
+        curl -fsSL -o "$work/libstdcxx.tar.bz2" "$LIBSTDCXX_URL"
+        tar -xjf "$work/libgcc.tar.bz2" -C "$work" lib/libgcc_s.so.1 share/licenses/gcc-libs/RUNTIME.LIBRARY.EXCEPTION
+        tar -xjf "$work/libstdcxx.tar.bz2" -C "$work" lib/libstdc++.so.6 share/licenses/libstdc++/RUNTIME.LIBRARY.EXCEPTION
+        cp -L "$work/lib/libgcc_s.so.1" "$DEST/lib/libgcc_s.so.1"
+        cp -L "$work/lib/libstdc++.so.6" "$DEST/lib/libstdc++.so.6"
+        cp "$work/share/licenses/gcc-libs/RUNTIME.LIBRARY.EXCEPTION" "$DEST/licenses/gcc-runtime/libgcc-runtime-exception.txt"
+        cp "$work/share/licenses/libstdc++/RUNTIME.LIBRARY.EXCEPTION" "$DEST/licenses/gcc-runtime/libstdc++-runtime-exception.txt"
+        rm -rf "$work"
+    fi
+    echo "$LIBGCC_SHA  $DEST/lib/libgcc_s.so.1" | sha256sum -c --quiet -
+    echo "$LIBSTDCXX_SHA  $DEST/lib/libstdc++.so.6" | sha256sum -c --quiet -
+    fetch "$DEST/licenses/gcc-runtime/COPYING3" "$COPYING3_URL"
+    fetch "$DEST/licenses/gcc-runtime/COPYING.RUNTIME" "$COPYING_RUNTIME_URL"
 }
 
 mkdir -p "$DEST/wheels" "$DEST/voice"
@@ -54,6 +85,7 @@ fi
 fetch "$DEST/NotoColorEmoji.ttf" "$EMOJI_URL"
 fetch "$DEST/voice/$FLITE_VOICE" "$FLITE_VOICE_URL"
 echo "$FLITE_VOICE_SHA  $DEST/voice/$FLITE_VOICE" | sha256sum -c --quiet -
+fetch_gcc_runtime
 [ -x "$DEST/flite" ] || build_flite
 fetch_en_voice "$DEST/voice"
 du -sh "$DEST"

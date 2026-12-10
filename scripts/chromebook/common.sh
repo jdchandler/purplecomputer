@@ -3,6 +3,7 @@
 # Design: docs/plans/chromebook-dev-mode.md
 DEST="${DEST:-/usr/local/purple}"
 PY="$DEST/python/bin/python3"
+export LD_LIBRARY_PATH="$DEST/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 [ "$(id -u)" = 0 ] || { echo "Run as root: sudo bash, then bash $0"; exit 1; }
 mkdir -p /usr/local/purple
@@ -35,6 +36,9 @@ inventory() {
 # The stick is FAT (no exec bits, no symlinks), so Python runs from /usr/local.
 install_python() {
     step cp "$SRC/libf128shim.so" "$DEST/"
+    step mkdir -p "$DEST/lib" "$DEST/licenses/gcc-runtime"
+    step cp "$SRC/lib/libgcc_s.so.1" "$SRC/lib/libstdc++.so.6" "$DEST/lib/"
+    step cp "$SRC"/licenses/gcc-runtime/* "$DEST/licenses/gcc-runtime/"
     [ -x "$PY" ] || step tar -xzf "$SRC/python-x86_64.tar.gz" -C "$DEST"
     "$PY" -c "import pygame, piper, evdev, rich" 2>/dev/null && return
     step "$PY" -m pip install --no-index --find-links "$SRC/wheels" pygame-ce numpy piper-tts evdev-binary rich
