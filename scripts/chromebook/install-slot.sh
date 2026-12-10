@@ -4,6 +4,7 @@
 #   bash install-slot.sh              read-only: checks the machine and prints the plan
 #   bash install-slot.sh --write      does the next phase (see below)
 #   bash install-slot.sh --chromeos   boots stock ChromeOS from now on (slot C priority 0)
+#   bash install-slot.sh --purple     re-enables Purple autoboot on an existing slot C
 # Two phases, because the partition table is only re-read at boot:
 #   1. Shrinks the stateful partition entry to make room and reboots. ChromeOS finds its data
 #      partition too small, wipes it and sets itself up again (a few minutes). Everything in
@@ -121,8 +122,13 @@ add_purple_job() {
     show cat "$init/purple.conf"
 }
 
-phase2() {
+slot_c_priority() {
     local top
+    top="$(for i in 2 4; do cgpt show -i "$i" -P "$DISK"; done | sort -n | tail -1)"
+    echo $((top < 15 ? top + 1 : 15))
+}
+
+phase2() {
     countdown "PHASE 2: writing slot C ($(part 6), $(part 7))."
     step dd if="$(part "$KERN_NUM")" of="$(part 6)" bs=4M
     step dd if="$(part "$ROOT_NUM")" of="$(part 7)" bs=4M
@@ -135,8 +141,7 @@ phase2() {
     add_purple_job
     show df -h "$MNT"
     step umount "$MNT"
-    top="$(for i in 2 4; do cgpt show -i "$i" -P "$DISK"; done | sort -n | tail -1)"
-    step cgpt add -i 6 -P $((top < 15 ? top + 1 : 15)) -T 1 -S 0 "$DISK"
+    step cgpt add -i 6 -P "$(slot_c_priority)" -T 1 -S 0 "$DISK"
     show cgpt show "$DISK"
     sync
     log "Phase 2 done. Reboot (type: reboot), press Ctrl+D at the white screen, and Purple should start."
@@ -148,6 +153,11 @@ case "$MODE" in
 --chromeos)
     step cgpt add -i 6 -P 0 -T 0 -S 0 "$DISK"
     log "Slot C switched off. Reboot to get stock ChromeOS."
+    ;;
+--purple)
+    [ "$(size 6)" -gt 0 ] && [ "$(size 7)" -gt 0 ] || die "slot C is not populated; run --write first"
+    step cgpt add -i 6 -P "$(slot_c_priority)" -T 0 -S 1 "$DISK"
+    log "Slot C enabled. Reboot to autoboot Purple."
     ;;
 --check | --write)
     check_machine
