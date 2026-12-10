@@ -479,9 +479,15 @@ class ArtRoom(Room):
         cell = self._cell_at_pixel(pos)
         if cell is None or cell == (self._cursor_x, self._cursor_y):
             return False
-        self._cursor_x, self._cursor_y = cell
+        x0, y0 = self._cursor_x, self._cursor_y
+        x1, y1 = cell
+        steps = max(abs(x1 - x0), abs(y1 - y0))
         if self._paint_mode:
-            self._paint_at(cell)
+            for i in range(1, steps + 1):
+                px = round(x0 + (x1 - x0) * i / steps)
+                py = round(y0 + (y1 - y0) * i / steps)
+                self._paint_at((px, py))
+        self._cursor_x, self._cursor_y = cell
         self.app.invalidate()
         return True
 

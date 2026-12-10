@@ -37,6 +37,10 @@ def test_trackpad_reader_move_and_draw_cursor():
     moves = []
     reader = TrackpadReader((800, 600), on_move=lambda x, y: moves.append((x, y)), on_click=lambda *_: None)
     assert (reader.x, reader.y) == (400, 300)
+    reader._move_by(0.4, 0.4)
+    assert (reader.x, reader.y) == (400, 300)
+    reader._move_by(0.4, 0.4)
+    assert (reader.x, reader.y) == (401, 301)
     reader._move_by(1000, -1000)
     assert (reader.x, reader.y) == (799, 0)
     assert moves[-1] == (799, 0)
