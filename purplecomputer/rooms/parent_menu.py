@@ -15,7 +15,7 @@ from pathlib import Path
 import pygame
 
 from .. import boot_log, diagnostics, i18n
-from ..backlight import set_level as set_backlight_level
+from ..backlight import has_backlight, set_level as set_backlight_level
 from .. import palette as P
 from ..gfx import FONT_DIR, mix
 from ..audio import VOLUME_TOP, adjacent_volume, lock_badge, volume_badge, volume_step
@@ -104,7 +104,7 @@ _display_control_available = None
 def display_control_available() -> bool:
     global _display_control_available
     if _display_control_available is None:
-        _display_control_available = _check_xrandr_works()
+        _display_control_available = has_backlight() or _check_xrandr_works()
     return _display_control_available
 
 
@@ -112,13 +112,14 @@ def apply_display_settings(brightness: float, contrast: float) -> bool:
     brightness = max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, brightness))
     contrast = max(CONTRAST_MIN, min(CONTRAST_MAX, contrast))
     # A real backlight dims the panel (and saves power); xrandr then stays at full
-    if set_backlight_level(brightness):
+    backlight_ok = set_backlight_level(brightness)
+    if backlight_ok:
         brightness = 1.0
     if not display_control_available():
         return False
     outputs = _get_xrandr_outputs()
     if not outputs:
-        return False
+        return backlight_ok
     gamma = 2.0 - contrast
     gamma_str = f"{gamma:.1f}:{gamma:.1f}:{gamma:.1f}"
     try:
@@ -137,6 +138,15 @@ def apply_saved_display_settings():
     else:
         # Undo a dimmed sleep screen if the app restarted while it was up
         set_backlight_level(BRIGHTNESS_DEFAULT)
+
+
+def adjust_brightness(delta: float) -> float:
+    """Step saved brightness by delta within [BRIGHTNESS_MIN, BRIGHTNESS_MAX]."""
+    s = load_display_settings()
+    brightness = max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, round(s["brightness"] + delta, 2)))
+    apply_display_settings(brightness, s["contrast"])
+    save_display_settings({"brightness": brightness, "contrast": s["contrast"]})
+    return brightness
 
 
 class DisplaySettingsScreen(Dialog):

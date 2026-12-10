@@ -709,8 +709,11 @@ class KeyboardStateMachine:
             if keycode == KeyCode.KEY_VOLUMEUP:
                 actions.append(ControlAction(action='volume_up', is_down=True))
                 return actions
-            if keycode in (KeyCode.KEY_BRIGHTNESSDOWN, KeyCode.KEY_BRIGHTNESSUP):
-                actions.append(ControlAction(action='brightness_hint', is_down=True))
+            if keycode == KeyCode.KEY_BRIGHTNESSDOWN:
+                actions.append(ControlAction(action='brightness_down', is_down=True))
+                return actions
+            if keycode == KeyCode.KEY_BRIGHTNESSUP:
+                actions.append(ControlAction(action='brightness_up', is_down=True))
                 return actions
             if keycode == KeyCode.KEY_CAPSLOCK:
                 actions.append(ControlAction(action='caps_hint', is_down=True))

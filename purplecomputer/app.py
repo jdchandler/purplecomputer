@@ -732,7 +732,8 @@ class PurpleApp:
             return
         if isinstance(action, ControlAction) and action.is_down and not self._littles_mode:
             handler = {"volume_mute": self.action_volume_mute, "volume_down": self.action_volume_down,
-                       "volume_up": self.action_volume_up, "brightness_hint": self._show_brightness_hint,
+                       "volume_up": self.action_volume_up, "brightness_down": self.action_brightness_down,
+                       "brightness_up": self.action_brightness_up, "brightness_hint": self._show_brightness_hint,
                        "caps_hint": self._show_caps_hint}.get(action.action)
             if handler:
                 handler()
@@ -1557,6 +1558,20 @@ class PurpleApp:
         now = time.monotonic()
         if not any(t.text == text and t.expires > now for t in self._toasts):
             self.notify(text, timeout=3)
+
+    def action_brightness_down(self):
+        self._step_brightness(-0.1)
+
+    def action_brightness_up(self):
+        self._step_brightness(0.1)
+
+    def _step_brightness(self, delta: float):
+        from .rooms.parent_menu import adjust_brightness, display_control_available
+        if not display_control_available():
+            self._show_brightness_hint()
+            return
+        level = adjust_brightness(delta)
+        self.notify(f"Brightness {round(level * 100)}%", timeout=2)
 
     def _show_brightness_hint(self):
         self._hint("Go to the Parent Menu to change brightness")

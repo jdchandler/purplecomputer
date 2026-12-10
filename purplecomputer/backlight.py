@@ -14,6 +14,11 @@ FLOOR = 0.3
 SLEEP_LEVEL = FLOOR
 
 
+def has_backlight() -> bool:
+    """Return True if at least one sysfs backlight device is present."""
+    return any((d / "max_brightness").is_file() for d in sorted(BACKLIGHT_DIR.glob("*")))
+
+
 def set_level(fraction: float) -> bool:
     """Set every backlight to a fraction of its max. True if any took it."""
     fraction = max(FLOOR, min(1.0, fraction))
