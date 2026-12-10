@@ -152,7 +152,11 @@ class PurpleApp:
         self._lit_arrow = self._lit_arrow_timer = None
         self._held_char = self.held_letter = self._letter_hold_timer = None
         self._sticky_shift_timer = None
+        from .settings import get_trackpad_enabled
         self._evdev_reader = self._power_button_reader = self._lid_switch_reader = None
+        self._trackpad_reader = None
+        self._trackpad_enabled = get_trackpad_enabled()
+        self._pointer_pos: tuple[int, int] | None = None
         self._frame_stats = FrameStats(self.g)
         self._wake = self._loop_thread = None   # set by the render loop; invalidate() wakes it
         self._lid_close_time = None
@@ -305,6 +309,8 @@ class PurpleApp:
             await self._lid_switch_reader.start()
         except Exception:
             self._lid_switch_reader = None
+        if self._trackpad_enabled:
+            await self._start_trackpad()
 
     async def _render_loop(self):
         from .sdl_input import pump
@@ -401,7 +407,7 @@ class PurpleApp:
     async def _shutdown(self):
         self._timeline_flush()
         self.timers.stop_all()   # the loop keeps running while readers stop: a tick would draw on a closed display
-        for reader in (self._evdev_reader, self._power_button_reader, self._lid_switch_reader):
+        for reader in (self._evdev_reader, self._power_button_reader, self._lid_switch_reader, self._trackpad_reader):
             if reader:
                 try:
                     await reader.stop()
@@ -1573,6 +1579,51 @@ class PurpleApp:
         level = adjust_brightness(delta)
         self.notify(f"Brightness {round(level * 100)}%", timeout=2)
 
+    async def _start_trackpad(self):
+        from .trackpad import TrackpadReader
+        if self._trackpad_reader is None:
+            self._trackpad_reader = TrackpadReader(
+                (self.g.w, self.g.h),
+                on_move=self._on_pointer_move,
+                on_click=self._on_pointer_click,
+            )
+        else:
+            self._trackpad_reader.set_screen_size((self.g.w, self.g.h))
+        await self._trackpad_reader.start()
+        self._pointer_pos = (self._trackpad_reader.x, self._trackpad_reader.y)
+        self.invalidate()
+
+    def set_trackpad_enabled(self, enabled: bool) -> None:
+        self._trackpad_enabled = bool(enabled)
+        if self._trackpad_enabled:
+            try:
+                asyncio.get_running_loop().create_task(self._start_trackpad())
+            except RuntimeError:
+                pass
+        else:
+            if self._trackpad_reader is not None:
+                try:
+                    asyncio.get_running_loop().create_task(self._trackpad_reader.stop())
+                except RuntimeError:
+                    pass
+            self._pointer_pos = None
+            self.invalidate()
+
+    def _on_pointer_move(self, x: int, y: int) -> None:
+        self._pointer_pos = (x, y)
+        self._record_user_activity()
+        self.invalidate()
+
+    def _on_pointer_click(self, x: int, y: int, is_down: bool) -> None:
+        self._record_user_activity()
+        if not is_down:
+            return
+        if self._overlays and hasattr(self.top, "handle_click"):
+            try:
+                asyncio.get_running_loop().create_task(self.top.handle_click((x, y)))
+            except RuntimeError:
+                pass
+
     def _show_brightness_hint(self):
         self._hint("Go to the Parent Menu to change brightness")
 
@@ -2040,6 +2091,9 @@ class PurpleApp:
         for o in self._overlays:
             o.draw(g)
         self._draw_toasts()
+        if self._trackpad_enabled and self._pointer_pos is not None:
+            from .trackpad import draw_cursor
+            draw_cursor(g.surface, *self._pointer_pos)
 
     def arrow_chip_hint(self) -> str:
         """The room's arrow hint for its header row; the code panel says its own under its input."""

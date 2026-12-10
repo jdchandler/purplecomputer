@@ -42,7 +42,7 @@ CREDITS = "Credits: purplecomputer.org/licenses"
 # Display settings (xrandr brightness / gamma)
 # ---------------------------------------------------------------------------
 DISPLAY_SETTINGS_FILE = Path.home() / ".config" / "purple" / "display.json"
-BRIGHTNESS_MIN, BRIGHTNESS_MAX, BRIGHTNESS_STEP, BRIGHTNESS_DEFAULT = 0.5, 1.0, 0.1, 1.0
+BRIGHTNESS_MIN, BRIGHTNESS_MAX, BRIGHTNESS_STEP, BRIGHTNESS_DEFAULT = 0.3, 1.0, 0.1, 1.0
 CONTRAST_MIN, CONTRAST_MAX, CONTRAST_STEP, CONTRAST_DEFAULT = 0.7, 1.3, 0.1, 1.0
 
 
@@ -159,14 +159,18 @@ class DisplaySettingsScreen(Dialog):
         super().__init__(app)
         s = load_display_settings()
         self._brightness, self._contrast = s["brightness"], s["contrast"]
+        self._has_contrast = bool(_get_xrandr_outputs())
         self._focus = 0
+        self._body_rect = None
 
     def body_height(self, g):
-        return 2 * g.em(2.7)
+        return (2 if self._has_contrast else 1) * g.em(2.7)
 
     def draw_body(self, g, rect):
-        rows = [("Brightness", self._brightness, BRIGHTNESS_MIN, BRIGHTNESS_MAX, BRIGHTNESS_STEP, BRIGHTNESS_MAX),
-                ("Contrast", self._contrast, CONTRAST_MIN, CONTRAST_MAX, CONTRAST_STEP, 1.0)]
+        self._body_rect = rect
+        rows = [("Brightness", self._brightness, BRIGHTNESS_MIN, BRIGHTNESS_MAX, BRIGHTNESS_STEP, BRIGHTNESS_MAX)]
+        if self._has_contrast:
+            rows.append(("Contrast", self._contrast, CONTRAST_MIN, CONTRAST_MAX, CONTRAST_STEP, 1.0))
         draw_setting_rows(g, rect, [(label, "Normal" if (offset := round((value - normal) / step)) == 0 else f"{offset:+d}",
                                      (value - lo) / (hi - lo), True) for label, value, lo, hi, step, normal in rows],
                           self._focus, "Normal")
@@ -178,7 +182,7 @@ class DisplaySettingsScreen(Dialog):
     async def handle(self, action):
         if isinstance(action, NavigationAction):
             d = action.direction
-            if d in ("up", "down"):
+            if d in ("up", "down") and self._has_contrast:
                 self._focus = 0 if d == "up" else 1
             elif d in ("left", "right"):
                 sign = 1 if d == "right" else -1
@@ -190,6 +194,24 @@ class DisplaySettingsScreen(Dialog):
             self.app.invalidate()
         elif isinstance(action, ControlAction) and action.is_down and action.action in ("enter", "escape"):
             self.close(True)
+
+    async def handle_click(self, pos: tuple[int, int]) -> bool:
+        if not self._body_rect or not self._body_rect.collidepoint(pos):
+            return False
+        n = 2 if self._has_contrast else 1
+        row_h = self._body_rect.h / n
+        idx = min(n - 1, max(0, int((pos[1] - self._body_rect.y) // row_h)))
+        self._focus = idx
+        frac = max(0.0, min(1.0, (pos[0] - self._body_rect.x) / max(1, self._body_rect.w)))
+        if idx == 0:
+            steps = round((frac * (BRIGHTNESS_MAX - BRIGHTNESS_MIN)) / BRIGHTNESS_STEP)
+            self._brightness = max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, round(BRIGHTNESS_MIN + steps * BRIGHTNESS_STEP, 2)))
+        else:
+            steps = round((frac * (CONTRAST_MAX - CONTRAST_MIN)) / CONTRAST_STEP)
+            self._contrast = max(CONTRAST_MIN, min(CONTRAST_MAX, round(CONTRAST_MIN + steps * CONTRAST_STEP, 2)))
+        self._save_and_apply()
+        self.app.invalidate()
+        return True
 
 
 # ---------------------------------------------------------------------------
@@ -1356,6 +1378,8 @@ def _get_menu_items(app) -> list:
         items.append(("menu-voice", _voice_menu_label(get_voice())))
     if display_control_available():
         items.append(("menu-display", "Display"))
+    from ..settings import get_trackpad_enabled
+    items.append(("menu-trackpad", f"Trackpad: {'On' if get_trackpad_enabled() else 'Off'}"))
     items.append(("sec-advanced", "Advanced"))
     items.append(("menu-parent-pin", "Parent PIN: On" if get_parent_pin() else "Parent PIN: Off"))
     items.append(("menu-shell", "Open Terminal"))
@@ -1381,6 +1405,7 @@ class ParentMenu(Overlay):
         self._probing = False
         self._timer = None
         self._typed = ""
+        self._row_rects: list[tuple[int, pygame.Rect]] = []
 
     def on_open(self):
         if is_live_boot():
@@ -1456,6 +1481,15 @@ class ParentMenu(Overlay):
         elif isinstance(action, CharacterAction):
             self._secret_word(action.char.lower())
 
+    async def handle_click(self, pos: tuple[int, int]) -> bool:
+        for i, r in self._row_rects:
+            if r.collidepoint(pos):
+                self.selected = i
+                self._activate()
+                self.app.invalidate()
+                return True
+        return False
+
     def _secret_word(self, ch: str):
         from .admin_menu import AdminMenu, WORDS
         self._typed = (self._typed + ch)[-max(map(len, WORDS)):]
@@ -1473,6 +1507,7 @@ class ParentMenu(Overlay):
             "menu-purple-packs": lambda: self.app.push(PurplePacksScreen(self.app), on_close=lambda _: self._relabel("menu-purple-packs", _purple_packs_label())),
             "menu-all-caps": self._open_all_caps,
             "menu-parent-pin": self._open_parent_pin, "menu-display": lambda: self.app.push(DisplaySettingsScreen(self.app)),
+            "menu-trackpad": self._toggle_trackpad,
             "menu-volume": self._open_volume, "menu-voice": self._open_voice,
             "menu-language": self._open_language, "menu-second-language": self._open_second_language,
             "menu-install": self._install_to_disk, "menu-rename": self._rename_computer,
@@ -1489,6 +1524,14 @@ class ParentMenu(Overlay):
         }.get(item_id)
         if handler:
             handler()
+
+    def _toggle_trackpad(self):
+        from ..settings import get_trackpad_enabled, set_trackpad_enabled
+        enabled = not get_trackpad_enabled()
+        set_trackpad_enabled(enabled)
+        self._relabel("menu-trackpad", f"Trackpad: {'On' if enabled else 'Off'}")
+        if hasattr(self.app, "set_trackpad_enabled"):
+            self.app.set_trackpad_enabled(enabled)
 
     # --- item handlers ---
     def _open_rooms(self):
@@ -1640,6 +1683,7 @@ class ParentMenu(Overlay):
             g.draw_markup(_boot_mode_hint(), g.vh(1.9), box.x + em(1), y, "mono", P.MUTED, box.w - em(2), "center", P.SURFACE)
             y += live_h
         px = min(em(0.98), int(row_h * 0.68))
+        self._row_rects = []
         for i, (item_id, label) in enumerate(self.items):
             if self._is_section(i) or item_id == "menu-shutdown":
                 y += gap_h
@@ -1652,6 +1696,7 @@ class ParentMenu(Overlay):
             on = i == self.selected
             disabled = self._disabled(item_id)
             r = pygame.Rect(x0 - em(0.6), y, col_w + em(1.2), row_h - em(0.13))
+            self._row_rects.append((i, r))
             if on:
                 g.rect(P.PRIMARY, r, radius=em(0.35))
             fg = P.ON_PRIMARY if on else (P.DIM if disabled else P.TEXT)

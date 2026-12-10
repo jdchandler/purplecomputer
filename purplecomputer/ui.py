@@ -536,6 +536,7 @@ class Picker(Dialog):
         self.options = list(options if options is not None else self.OPTIONS)
         self.selected = self.default_selected
         self._first = 0  # the top row shown when they don't all fit
+        self._row_rects: list[tuple[int, pygame.Rect]] = []
 
     def _row_height(self, g: Gfx, opt) -> int:
         return g.em(4.2) if len(opt) == 3 else g.em(1.9)
@@ -569,10 +570,12 @@ class Picker(Dialog):
         n = self._shown(g)
         self._first = min(max(self._first, self.selected - n + 1), self.selected, len(self.options) - n)
         last = self._first + n - 1
+        self._row_rects = []
         for i, opt in enumerate(self.options[self._first:last + 1], self._first):
             y += g.em(0.9) if opt[0] in self.gap_before and i > self._first else 0
             oh = self._row_height(g, opt)
             box = pygame.Rect(rect.x, y, rect.w, oh)
+            self._row_rects.append((i, box))
             on = i == self.selected
             if on:
                 g.rect(P.PRIMARY, box, radius=g.em(0.35))
@@ -588,7 +591,15 @@ class Picker(Dialog):
             y += oh + g.em(0.3)
 
     def selected_item_label(self):
-        return self.options[self.selected][1] if self.options else None
+        return self.options[self.selected][1]
+
+    async def handle_click(self, pos: tuple[int, int]) -> bool:
+        for i, box in self._row_rects:
+            if box.collidepoint(pos):
+                self.selected = i
+                await self.handle(ControlAction(action="enter", is_down=True))
+                return True
+        return False if self.options else None
 
     async def handle(self, action):
         if isinstance(action, NavigationAction):

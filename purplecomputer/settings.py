@@ -33,11 +33,12 @@ _defaults = {
     "kids": [],                  # Kids added after the first, by folder name under kids/; the first kid is ""
     "kid": "",                   # Who's playing: "" or one of kids
     "pack_kids": {},             # Purple Packs just for one kid: pack id -> kid; the rest are for everyone
+    "trackpad_enabled": False,   # Hard toggle in Parent Menu: enable pointer/trackpad cursor & clicks
 }
 
 # Kept in SETTINGS_FILE for every kid; the rest is each kid's own (the first kid's also lives there).
 SHARED = {"kids", "kid", "pack_kids", "packs_added", "rooms_on", "parent_pin", "volume_level", "volume_lock",
-          "voice", "secret_unlocked"}
+          "voice", "secret_unlocked", "trackpad_enabled"}
 
 
 def _read(path: Path) -> dict:
@@ -195,6 +196,17 @@ def set_pack_added(pack_id: str, sha: str | None) -> None:
 def get_music_looping() -> bool:
     """Whether music room looping is enabled."""
     return load_settings()["music_looping"]
+
+
+def get_trackpad_enabled() -> bool:
+    """Whether trackpad/mouse cursor and click support is enabled."""
+    return bool(load_settings()["trackpad_enabled"])
+
+
+def set_trackpad_enabled(enabled: bool) -> None:
+    settings = load_settings()
+    settings["trackpad_enabled"] = bool(enabled)
+    save_settings(settings)
 
 
 def set_music_looping(enabled: bool) -> None:
