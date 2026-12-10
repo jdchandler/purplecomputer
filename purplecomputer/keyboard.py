@@ -700,19 +700,19 @@ class KeyboardStateMachine:
 
         # Handle media keys for volume and brightness (no repeats)
         if not is_repeat:
-            if keycode == KeyCode.KEY_MUTE:
+            if keycode in (KeyCode.KEY_MUTE, KeyCode.KEY_F8):
                 actions.append(ControlAction(action='volume_mute', is_down=True))
                 return actions
-            if keycode == KeyCode.KEY_VOLUMEDOWN:
+            if keycode in (KeyCode.KEY_VOLUMEDOWN, KeyCode.KEY_F9):
                 actions.append(ControlAction(action='volume_down', is_down=True))
                 return actions
-            if keycode == KeyCode.KEY_VOLUMEUP:
+            if keycode in (KeyCode.KEY_VOLUMEUP, KeyCode.KEY_F10):
                 actions.append(ControlAction(action='volume_up', is_down=True))
                 return actions
-            if keycode == KeyCode.KEY_BRIGHTNESSDOWN:
+            if keycode in (KeyCode.KEY_BRIGHTNESSDOWN, KeyCode.KEY_F6):
                 actions.append(ControlAction(action='brightness_down', is_down=True))
                 return actions
-            if keycode == KeyCode.KEY_BRIGHTNESSUP:
+            if keycode in (KeyCode.KEY_BRIGHTNESSUP, KeyCode.KEY_F7):
                 actions.append(ControlAction(action='brightness_up', is_down=True))
                 return actions
             if keycode == KeyCode.KEY_CAPSLOCK:

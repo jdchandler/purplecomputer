@@ -93,11 +93,13 @@ class SleepScreen(AsleepBot):
         self._shutdown_initiated = False
         self._update_status()
         backlight.set_level(backlight.SLEEP_LEVEL)
+        backlight.set_kbd_level(0.0)
 
     def on_close(self):
         super().on_close()
         from .parent_menu import load_display_settings
         backlight.set_level(load_display_settings()["brightness"])
+        backlight.set_kbd_level(backlight.KBD_DEFAULT)
 
     def tick(self):
         self._update_status()

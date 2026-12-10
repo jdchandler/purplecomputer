@@ -148,6 +148,11 @@ class KeyCode:
     # Function keys
     KEY_F1 = 59
     KEY_F2 = 60
+    KEY_F6 = 64
+    KEY_F7 = 65
+    KEY_F8 = 66
+    KEY_F9 = 67
+    KEY_F10 = 68
 
     # Spacebar and modifiers
     KEY_LEFTALT = 56
@@ -233,8 +238,11 @@ KEYCODE_TO_NAME: dict[int, str] = {
     KeyCode.KEY_CAPSLOCK: 'caps_lock',
     KeyCode.KEY_MUTE: 'mute', KeyCode.KEY_VOLUMEDOWN: 'volume_down',
     KeyCode.KEY_VOLUMEUP: 'volume_up',
+    KeyCode.KEY_F8: 'mute', KeyCode.KEY_F9: 'volume_down', KeyCode.KEY_F10: 'volume_up',
     KeyCode.KEY_BRIGHTNESSDOWN: 'brightness_down',
     KeyCode.KEY_BRIGHTNESSUP: 'brightness_up',
+    KeyCode.KEY_F6: 'brightness_down',
+    KeyCode.KEY_F7: 'brightness_up',
     KeyCode.KEY_UP: 'up', KeyCode.KEY_DOWN: 'down',
     KeyCode.KEY_LEFT: 'left', KeyCode.KEY_RIGHT: 'right',
 }

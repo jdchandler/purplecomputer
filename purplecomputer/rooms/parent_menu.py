@@ -15,7 +15,7 @@ from pathlib import Path
 import pygame
 
 from .. import boot_log, diagnostics, i18n
-from ..backlight import has_backlight, set_level as set_backlight_level
+from ..backlight import KBD_DEFAULT, has_backlight, set_kbd_level, set_level as set_backlight_level
 from .. import palette as P
 from ..gfx import FONT_DIR, mix
 from ..audio import VOLUME_TOP, adjacent_volume, lock_badge, volume_badge, volume_step
@@ -138,6 +138,7 @@ def apply_saved_display_settings():
     else:
         # Undo a dimmed sleep screen if the app restarted while it was up
         set_backlight_level(BRIGHTNESS_DEFAULT)
+    set_kbd_level(KBD_DEFAULT)
 
 
 def adjust_brightness(delta: float) -> float:

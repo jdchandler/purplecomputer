@@ -9,9 +9,11 @@ from pathlib import Path
 from .power_manager import _power_log
 
 BACKLIGHT_DIR = Path("/sys/class/backlight")
+KBD_LED_DIR = Path("/sys/class/leds")
 # Some panels go black at low raw values; nothing here goes below this.
 FLOOR = 0.3
 SLEEP_LEVEL = FLOOR
+KBD_DEFAULT = 0.8
 
 
 def has_backlight() -> bool:
@@ -32,4 +34,20 @@ def set_level(fraction: float) -> bool:
             ok = True
         except (OSError, ValueError) as e:
             _power_log(f"BACKLIGHT {d.name}: write failed ({e})")
+    return ok
+
+
+def set_kbd_level(fraction: float) -> bool:
+    """Set every keyboard backlight LED to a fraction of its max."""
+    fraction = max(0.0, min(1.0, fraction))
+    ok = False
+    for d in sorted(KBD_LED_DIR.glob("*kbd_backlight*")):
+        try:
+            top = int((d / "max_brightness").read_text())
+            value = round(top * fraction)
+            (d / "brightness").write_text(str(value))
+            _power_log(f"KBD_BACKLIGHT {d.name}: {value}/{top}")
+            ok = True
+        except (OSError, ValueError) as e:
+            _power_log(f"KBD_BACKLIGHT {d.name}: write failed ({e})")
     return ok

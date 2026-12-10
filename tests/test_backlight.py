@@ -51,3 +51,23 @@ def test_display_control_and_adjust_brightness_via_backlight(tmp_path, monkeypat
     assert parent_menu.adjust_brightness(-0.2) == 0.8
     assert b.read_text() == "800"
     assert saved["brightness"] == 0.8
+
+
+def test_set_kbd_level(tmp_path, monkeypatch):
+    monkeypatch.setattr(backlight, "KBD_LED_DIR", tmp_path)
+    kbd = _device(tmp_path, "cros_ec::kbd_backlight", 0, 100)
+    assert backlight.set_kbd_level(0.8)
+    assert kbd.read_text() == "80"
+    assert backlight.set_kbd_level(0.0)
+    assert kbd.read_text() == "0"
+
+
+def test_chromebook_f6_f7_map_to_brightness_actions():
+    from purplecomputer.input import KeyCode, RawKeyEvent
+    from purplecomputer.keyboard import KeyboardStateMachine
+
+    sm = KeyboardStateMachine()
+    down = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F6, is_down=True, timestamp=1.0))
+    up = sm.process(RawKeyEvent(keycode=KeyCode.KEY_F7, is_down=True, timestamp=2.0))
+    assert any(getattr(a, "action", None) == "brightness_down" for a in down)
+    assert any(getattr(a, "action", None) == "brightness_up" for a in up)
