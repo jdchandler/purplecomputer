@@ -42,6 +42,7 @@ back_to_chromeos() {
         # must demote KERN-C before rebooting so we return to ChromeOS A/B instead of looping.
         echo "=== leaving slot C ($(date)): demoting KERN-C and rebooting to ChromeOS ==="
         cgpt add -i 6 -P 0 -T 0 -S 0 "$(rootdev -s -d)" && echo "slot C demoted"
+        echo "=== to re-enable Purple autoboot from ChromeOS: sudo purple-boot (or install-slot.sh --purple) ==="
         save_logs
         reboot
         return

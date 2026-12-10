@@ -284,6 +284,17 @@ reboots if no console came back. `PURPLE_MAX_SECONDS=120` is a safety net for fi
    `login-prompt-visible` (Chrome's job normally) so the rest of the boot completes. A slot that
    never reaches the UI should not be tried again, so the machine falls back to ChromeOS.
    `install-slot.sh --chromeos` sets slot C's priority to 0.
+   Note on *Exit to System* / `Ctrl+\` in Slot C: because ChromeOS vboot firmware has no "boot A/B once,
+   then return to C" flag without modifying A/B, exiting to ChromeOS demotes `KERN-C` to priority 0 so
+   subsequent reboots stay in ChromeOS. To re-enable Purple autoboot from ChromeOS without re-running
+   `--write`, run `sudo purple-boot` (installed to `/usr/local/bin/purple-boot` on stateful by Phase 2)
+   or `sudo bash install-slot.sh --purple` from the stick.
+
+**Stage 2 verified (Google Pixelbook `eve`, ChromeOS R150, kernel 6.6.119, 2026-12-10):**
+- `purplecomputer/kms.py`: added `drmModeDirtyFB()` in `DumbDisplay.present()` to flush `mmap` dumb-buffer writes on Intel `i915` eDP panels (PSR/FBC).
+- `purplecomputer/power_manager.py`: skip `scope=Device` batteries (e.g. Wacom stylus at `0%`) so the system battery reads accurately.
+- `scripts/chromebook/build-bundle.sh`: bundled pinned conda-forge GCC 12.2 runtime DSOs (`libgcc_s.so.1`, `libstdc++.so.6`) + licenses for `onnxruntime`/`piper` on ChromeOS.
+- Stage 1 and Stage 2 (Slot C autoboot without a flash drive) verified on-device: display, battery %, CRAS audio + Piper speech, keyboard, and `Exit to System` -> ChromeOS.
 
 **Stage 1 run (reks, 2026-09-20):** Purple ran from `/usr/local/purple`: display, typing, CRAS
 output selection (node 9:0), mixer, piper (worker ready in 6.7 s) and the Quick voice (flite

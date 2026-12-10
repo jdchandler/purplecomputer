@@ -128,6 +128,21 @@ slot_c_priority() {
     echo $((top < 15 ? top + 1 : 15))
 }
 
+install_purple_boot_helper() {
+    mkdir -p /usr/local/bin
+    cat > /usr/local/bin/purple-boot <<'EOF'
+#!/bin/bash
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run with sudo: sudo purple-boot"; exit 1; }
+DISK="$(rootdev -s -d)"
+top="$(for i in 2 4; do cgpt show -i "$i" -P "$DISK"; done | sort -n | tail -1)"
+cgpt add -i 6 -P $((top < 15 ? top + 1 : 15)) -T 0 -S 1 "$DISK"
+echo "Slot C enabled. Rebooting to Purple..."
+exec reboot
+EOF
+    chmod +x /usr/local/bin/purple-boot
+}
+
 phase2() {
     countdown "PHASE 2: writing slot C ($(part 6), $(part 7))."
     step dd if="$(part "$KERN_NUM")" of="$(part 6)" bs=4M
@@ -141,12 +156,14 @@ phase2() {
     add_purple_job
     show df -h "$MNT"
     step umount "$MNT"
+    install_purple_boot_helper
     step cgpt add -i 6 -P "$(slot_c_priority)" -T 1 -S 0 "$DISK"
     show cgpt show "$DISK"
     sync
     log "Phase 2 done. Reboot (type: reboot), press Ctrl+D at the white screen, and Purple should start."
     log "If it does not, power off and on again: the machine returns to ChromeOS by itself."
-    log "To leave Purple: hold Ctrl+\\ for 3 seconds. Back to stock ChromeOS for good: --chromeos"
+    log "To leave Purple: hold Ctrl+\\ for 3 seconds (or Exit to System in Parent Menu)."
+    log "After leaving to ChromeOS, re-enable Purple autoboot anytime with: sudo purple-boot (or --purple)"
 }
 
 case "$MODE" in
@@ -156,8 +173,9 @@ case "$MODE" in
     ;;
 --purple)
     [ "$(size 6)" -gt 0 ] && [ "$(size 7)" -gt 0 ] || die "slot C is not populated; run --write first"
+    install_purple_boot_helper
     step cgpt add -i 6 -P "$(slot_c_priority)" -T 0 -S 1 "$DISK"
-    log "Slot C enabled. Reboot to autoboot Purple."
+    log "Slot C enabled. Reboot to autoboot Purple (or run: sudo purple-boot)."
     ;;
 --check | --write)
     check_machine
