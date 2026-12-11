@@ -79,6 +79,43 @@ def test_cursor_style_picker_and_art_room_click(tmp_path, monkeypatch):
     run(go())
 
 
+def test_all_rooms_and_footer_tabs_handle_clicks(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "SETTINGS_FILE", tmp_path / "settings.json")
+
+    async def go():
+        app = make_app()
+        app._draw()
+
+        # Clicking footer room tab switches rooms
+        music_rect = next(r for rid, r in app._room_tab_rects if rid == "music")
+        app._on_pointer_click(music_rect.centerx, music_rect.centery, True)
+        assert app.active_room == "music"
+        app._draw()
+
+        # MusicRoom click plays a tile
+        key, tile = app.room._tile_rects[0]
+        assert app.room.handle_click(tile.center, True) is True
+        assert app.room._drag_key == key
+
+        # PlayRoom click on input box submits
+        app.action_switch_room("play")
+        app._draw()
+        app.room.field.set("1+1", 3)
+        await app.room.handle_click(app.room._box_rect.center, True)
+        assert len(app.room.history) >= 1
+
+        # BlocksRoom click places block
+        app.action_switch_room("blocks")
+        app._draw()
+        assert await app.room.handle_click((200, 200), True) is True
+
+        # Clicking Esc pill opens RoomPicker
+        app._on_pointer_click(app._esc_pill_rect.centerx, app._esc_pill_rect.centery, True)
+        assert len(app._overlays) == 1
+
+    run(go())
+
+
 def test_display_slider_click_updates_backlight(tmp_path, monkeypatch):
     monkeypatch.setattr(backlight, "BACKLIGHT_DIR", tmp_path)
     d = tmp_path / "intel_backlight"

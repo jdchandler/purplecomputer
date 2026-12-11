@@ -630,6 +630,12 @@ class FamilyRoom(Overlay):
             self.released(key)
 
     # ---------------------------------------------------------------- drawing
+    async def handle_click(self, pos: tuple[int, int], is_down: bool) -> bool:
+        if not is_down:
+            return False
+        await self.handle(ControlAction(action="enter", is_down=True))
+        return True
+
     def draw(self, g):
         app = self.app
         g.fill(P.BG)

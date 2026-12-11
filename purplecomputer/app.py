@@ -159,6 +159,8 @@ class PurpleApp:
         self._cursor_style = get_cursor_style()
         self._pointer_pos: tuple[int, int] | None = None
         self._pointer_down = False
+        self._esc_pill_rect: pygame.Rect | None = None
+        self._room_tab_rects: list[tuple[str, pygame.Rect]] = []
         self._frame_stats = FrameStats(self.g)
         self._wake = self._loop_thread = None   # set by the render loop; invalidate() wakes it
         self._lid_close_time = None
@@ -1622,19 +1624,39 @@ class PurpleApp:
             self.room.handle_drag((x, y))
         self.invalidate()
 
+    def _dispatch_click(self, target, pos: tuple[int, int], is_down: bool) -> None:
+        import inspect
+        res = target.handle_click(pos, is_down) if len(inspect.signature(target.handle_click).parameters) >= 2 else target.handle_click(pos)
+        if inspect.isawaitable(res):
+            try:
+                asyncio.get_running_loop().create_task(res)
+            except RuntimeError:
+                pass
+
     def _on_pointer_click(self, x: int, y: int, is_down: bool) -> None:
         self._pointer_pos = (x, y)
         self._pointer_down = is_down
         self._record_user_activity()
         if not is_down:
             return
-        if self._overlays and hasattr(self.top, "handle_click"):
-            try:
-                asyncio.get_running_loop().create_task(self.top.handle_click((x, y)))
-            except RuntimeError:
-                pass
-        elif not self._overlays and hasattr(self.room, "handle_click"):
-            self.room.handle_click((x, y), is_down)
+        if self._overlays:
+            if hasattr(self.top, "handle_click"):
+                self._dispatch_click(self.top, (x, y), is_down)
+            else:
+                try:
+                    asyncio.get_running_loop().create_task(self.top.handle(ControlAction(action="enter", is_down=True)))
+                except RuntimeError:
+                    pass
+            return
+        if self._esc_pill_rect and self._esc_pill_rect.collidepoint((x, y)) and not self._littles_mode:
+            self._show_room_picker()
+            return
+        for rid, r in self._room_tab_rects:
+            if r.collidepoint((x, y)) and not self._littles_mode:
+                self.action_switch_room(rid)
+                return
+        if hasattr(self.room, "handle_click"):
+            self._dispatch_click(self.room, (x, y), is_down)
 
     def _show_brightness_hint(self):
         self._hint("Go to the Parent Menu to change brightness")
@@ -2193,9 +2215,13 @@ class PurpleApp:
         px, parts = self._status_layout(frame, left, tabs)
         g.draw_text(left, px, frame.x, y, "mono", P.DIM, anchor="midleft")
         esc_pill = draw_keycap(g, f"Esc {ICON_MENU}", px, parts["esc"].x, y)
+        hit_h = max(24, round(px * 2.0))
+        self._esc_pill_rect = pygame.Rect(parts["esc"].x, y - hit_h // 2, parts["esc"].w, hit_h)
+        self._room_tab_rects = []
         here = self.family_room or self.active_room
         for rid, label, r in parts["tabs"]:
             draw_label(g, label, px, r.centerx, y, P.MUTED, anchor="center", on=rid == here)
+            self._room_tab_rects.append((rid, pygame.Rect(r.x, y - hit_h // 2, r.w, hit_h)))
         if family:
             draw_label(g, family.tab, px, frame.right, y, anchor="midright", on=True)
         return esc_pill

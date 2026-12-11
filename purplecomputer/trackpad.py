@@ -36,12 +36,14 @@ def _is_pointer_device(dev) -> bool:
     rels = set(caps.get(ecodes.EV_REL, []))
     abss = {code for code, _ in caps.get(ecodes.EV_ABS, [])} if ecodes.EV_ABS in caps else set()
 
-    if ecodes.REL_X in rels and ecodes.REL_Y in rels and ecodes.BTN_LEFT in keys:
+    if ecodes.REL_X in rels and ecodes.REL_Y in rels and (ecodes.BTN_LEFT in keys or ecodes.BTN_RIGHT in keys):
         return True
     has_abs_xy = (ecodes.ABS_MT_POSITION_X in abss and ecodes.ABS_MT_POSITION_Y in abss) or (
         ecodes.ABS_X in abss and ecodes.ABS_Y in abss
     )
-    has_touch_or_btn = ecodes.BTN_LEFT in keys or ecodes.BTN_TOUCH in keys or ecodes.BTN_TOOL_FINGER in keys
+    has_touch_or_btn = (
+        ecodes.BTN_LEFT in keys or ecodes.BTN_RIGHT in keys or ecodes.BTN_TOUCH in keys or ecodes.BTN_TOOL_FINGER in keys
+    )
     return bool(has_abs_xy and has_touch_or_btn)
 
 
@@ -234,10 +236,10 @@ class TrackpadReader:
                                     touch_moved += abs(dy)
                             prev_y = ev.value
                 elif ev.type == ecodes.EV_KEY:
-                    if ev.code == ecodes.BTN_LEFT and ev.value in (0, 1):
+                    if ev.code in (ecodes.BTN_LEFT, ecodes.BTN_RIGHT) and ev.value in (0, 1):
                         if not btn_logged:
                             btn_logged = True
-                            diag_log.append(DIAG_LOG_PATHS, f"BTN_LEFT={ev.value} on {dev.path}\n", "purple-trackpad")
+                            diag_log.append(DIAG_LOG_PATHS, f"CLICK code={ev.code} val={ev.value} on {dev.path}\n", "purple-trackpad")
                         self._on_click(self.x, self.y, ev.value == 1)
                     elif ev.code == ecodes.BTN_TOUCH:
                         if ev.value == 1:

@@ -1348,6 +1348,9 @@ class MusicRoom(Room):
             self._draw_note_names(g, xs, ys, letter_px)
         elif dials:
             self._draw_dials(g, xs, ys, letter_px)
+        if not on_paper:
+            self._tile_rects: list[tuple[str, pygame.Rect]] = []
+            self._drag_key: str | None = None
         for row_idx, row in enumerate(() if named else GRID_KEYS):
             melodic = row_idx >= 1
             for col_idx, key in enumerate(row):
@@ -1356,6 +1359,8 @@ class MusicRoom(Room):
                 bg = self.get_color(key)
                 note = note_name(col_idx, self._transition_state_for_col(col_idx)[0]) if melodic else None
                 tile = pygame.Rect(xs[col_idx], ys[row_idx], xs[col_idx + 1] - xs[col_idx], ys[row_idx + 1] - ys[row_idx])
+                if not on_paper:
+                    self._tile_rects.append((key, tile))
                 quiet = bg == P.TILE
                 if not quiet:
                     g.rect(bg, tile)
@@ -1380,6 +1385,33 @@ class MusicRoom(Room):
         if not on_paper and self.code_panel is None:   # the code is its own composition
             gap = round(size * 0.06)
             self._draw_tape(g, pygame.Rect(xs[0], ys[4] + gap, xs[10] - xs[0], round(size * NOTE_STRIP) - gap), size)
+
+    def _tile_at(self, pos: tuple[int, int]) -> str | None:
+        for key, tile in getattr(self, "_tile_rects", ()):
+            if tile.collidepoint(pos):
+                return key
+        return None
+
+    def handle_click(self, pos: tuple[int, int], is_down: bool) -> bool:
+        if not is_down:
+            self._drag_key = None
+            return False
+        key = self._tile_at(pos)
+        if key is None:
+            return False
+        self._drag_key = key
+        self._hit(key, "press")
+        self.app.invalidate()
+        return True
+
+    def handle_drag(self, pos: tuple[int, int]) -> bool:
+        key = self._tile_at(pos)
+        if key is None or key == getattr(self, "_drag_key", None):
+            return False
+        self._drag_key = key
+        self._hit(key, "press")
+        self.app.invalidate()
+        return True
 
     def _draw_dials(self, g, xs, ys, letter_px):
         """The Synth's dials, each in the place of the number key that turns it, that number under it, or its

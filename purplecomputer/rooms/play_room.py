@@ -470,8 +470,8 @@ class PlayRoom(Room):
         bottom = rect.bottom - em(1.0) - sub_h
         talks = bool(speech_marks(self.field.value))
         ideas = self.hints.current(hold=bool(self.field.value))
-        box = self.field.draw_boxed(g, x, bottom - em(0.9) - round(line_px * 1.9), width, line_px, "Type",
-                                    ideas=ideas, arrow=ICON_VOLUME_HIGH if talks else "→")
+        box = self._box_rect = self.field.draw_boxed(g, x, bottom - em(0.9) - round(line_px * 1.9), width, line_px, "Type",
+                                     ideas=ideas, arrow=ICON_VOLUME_HIGH if talks else "→")
         picks = self._picks_markup()
         keys = ("{Enter} go" if self.field.value.strip() else "", "{Tab} quiet" if talks else "{Tab} say it")
         if self.app._time_travel:       # Enter keeps the moment there, and Tab does nothing
@@ -499,6 +499,15 @@ class PlayRoom(Room):
             track = pygame.Rect(rect.right - em(0.5) - w, top_limit, w, viewport)
             g.rect(P.BG, track, radius=w // 2)
             g.rect(P.FIELD, scroll_thumb(track, viewport, total, self.scroll, em(1.5)), radius=w // 2)
+
+    async def handle_click(self, pos: tuple[int, int], is_down: bool) -> bool:
+        if not is_down:
+            return False
+        box = getattr(self, "_box_rect", None)
+        if box and box.collidepoint(pos):
+            await self.handle(ControlAction(action="enter", is_down=True))
+            return True
+        return False
 
     def _picks_markup(self) -> str:
         """The characters the typed pinyin could be, numbered for the keys that pick them."""

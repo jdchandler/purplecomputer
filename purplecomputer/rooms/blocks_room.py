@@ -689,6 +689,13 @@ class BlocksRoom(Room):
         if not self.redraws_itself(action):
             self.app.invalidate()
 
+    async def handle_click(self, pos: tuple[int, int], is_down: bool) -> bool:
+        if not is_down:
+            return False
+        await self.handle(ControlAction(action="space", is_down=True))
+        await self.handle(ControlAction(action="space", is_down=False))
+        return True
+
     def _space(self, action):
         """Space's block waits for release or the next key."""
         if action.is_down and not action.is_repeat:
