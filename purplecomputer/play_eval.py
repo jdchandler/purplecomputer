@@ -602,7 +602,11 @@ class SimpleEvaluator:
             if len(combined) < len(emoji_items):
                 self._last_computed = True
             label_parts = [f"{c} {e}" for e, c in combined.items()]
-            label = ' '.join(label_parts)
+            if len(combined) > 1:
+                self._last_computed = True
+                label = f"= {total_count}  ({' + '.join(label_parts)})"
+            else:
+                label = ' '.join(label_parts)
             result = f"{label}\n{result}"
         return result
 

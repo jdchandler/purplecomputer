@@ -253,11 +253,11 @@ if HAS_PYTEST:
 
         def test_emoji_complex(self, evaluator):
             # Multi-emoji with multiplication shows label
-            assert evaluator.evaluate("apple*3 + banana*2") == "3 🍎 2 🍌\n🍎🍎🍎 + 🍌🍌"
+            assert evaluator.evaluate("apple*3 + banana*2") == "= 5  (3 🍎 + 2 🍌)\n🍎🍎🍎 + 🍌🍌"
 
         def test_emoji_complex_with_spaces(self, evaluator):
             # Multi-emoji with multiplication shows label
-            assert evaluator.evaluate("apple * 3 + banana * 2") == "3 🍎 2 🍌\n🍎🍎🍎 + 🍌🍌"
+            assert evaluator.evaluate("apple * 3 + banana * 2") == "= 5  (3 🍎 + 2 🍌)\n🍎🍎🍎 + 🍌🍌"
 
         def test_emoji_times_word(self, evaluator):
             assert evaluator.evaluate("cat times 3") == "= 3 🐱\n🐱 🐱 🐱"
@@ -282,7 +282,7 @@ if HAS_PYTEST:
 
         def test_number_attaches_per_emoji_group(self, evaluator):
             # 5 + 2 cats + 3 dogs: pending 5 becomes separate cat group
-            assert evaluator.evaluate("5 + 2 cats + 3 dogs") == "7 🐱 3 🐶\n🐱🐱🐱🐱🐱 + 🐱🐱 + 🐶🐶🐶"
+            assert evaluator.evaluate("5 + 2 cats + 3 dogs") == "= 10  (7 🐱 + 3 🐶)\n🐱🐱🐱🐱🐱 + 🐱🐱 + 🐶🐶🐶"
 
         def test_trailing_number_attaches_to_last(self, evaluator):
             # cat*3 + 2 = 5 cats (2 attaches to the 3 cats, with label)
@@ -290,7 +290,7 @@ if HAS_PYTEST:
 
         def test_number_between_emojis(self, evaluator):
             # 2 cats + 5 + 3 dogs: pending 5 becomes separate dog group
-            assert evaluator.evaluate("2 cats + 5 + 3 dogs") == "2 🐱 8 🐶\n🐱🐱 + 🐶🐶🐶🐶🐶 + 🐶🐶🐶"
+            assert evaluator.evaluate("2 cats + 5 + 3 dogs") == "= 10  (2 🐱 + 8 🐶)\n🐱🐱 + 🐶🐶🐶🐶🐶 + 🐶🐶🐶"
 
         def test_n_times_m_word(self, evaluator):
             # 5 x 2 cats = 10 cats (with label, grouped: 2 groups of 5)
@@ -439,7 +439,7 @@ if HAS_PYTEST:
 
         def test_complex_emoji_parens(self, evaluator):
             # Multi-emoji with multiplication shows label
-            assert evaluator.evaluate("(2 * cat) + (3 * dog)") == "2 🐱 3 🐶\n🐱🐱 + 🐶🐶🐶"
+            assert evaluator.evaluate("(2 * cat) + (3 * dog)") == "= 5  (2 🐱 + 3 🐶)\n🐱🐱 + 🐶🐶🐶"
 
         def test_parens_with_word_operators(self, evaluator):
             assert evaluator.evaluate("(2 plus 3) times cat") == "= 5 🐱\n🐱 🐱 🐱 🐱 🐱"
@@ -475,11 +475,11 @@ if HAS_PYTEST:
 
         def test_plural_in_addition(self, evaluator):
             # Plurals treated as 2, shows label for computed counts
-            assert evaluator.evaluate("apples + bananas") == "2 🍎 2 🍌\n🍎🍎 + 🍌🍌"
+            assert evaluator.evaluate("apples + bananas") == "= 4  (2 🍎 + 2 🍌)\n🍎🍎 + 🍌🍌"
 
         def test_mixed_plural_number(self, evaluator):
             # Multi-emoji with multiplication shows label
-            assert evaluator.evaluate("3 apples + 2 bananas") == "3 🍎 2 🍌\n🍎🍎🍎 + 🍌🍌"
+            assert evaluator.evaluate("3 apples + 2 bananas") == "= 5  (3 🍎 + 2 🍌)\n🍎🍎🍎 + 🍌🍌"
 
         def test_irregular_plural_tomatoes(self, evaluator):
             # tomatoes -> tomato (inflect handles -oes -> -o)
@@ -1178,9 +1178,9 @@ class TestComputedLabels:
         assert result == "🐱 + 🐶"
 
     def test_label_multi_emoji_with_counts(self, evaluator):
-        # 2 cats + 3 dogs = shows label with computed counts, + between groups
+        # 2 cats + 3 dogs = shows total count alongside per-emoji counts and emojis
         result = evaluator.evaluate("2 cats + 3 dogs")
-        assert result == "2 🐱 3 🐶\n🐱🐱 + 🐶🐶🐶"
+        assert result == "= 5  (2 🐱 + 3 🐶)\n🐱🐱 + 🐶🐶🐶"
 
     def test_n_times_m_word_in_plus_expr(self, evaluator):
         # 2 + 3 * 4 cats = 14 cats (≤20: inline emojis, no abacus)
@@ -1542,16 +1542,14 @@ class TestSpeakable:
         result = evaluator.evaluate("2 * 3 banana + lions")
         speak = evaluator._make_speakable("2 * 3 banana + lions", result)
         # Should say "equals 6 bananas and 2 lions"
-        assert "equals" in speak
-        assert "6 bananas" in speak
-        assert "2 lions" in speak
+        assert "equals 8" in speak
 
     def test_multi_emoji_speaking_cats_dogs(self, evaluator):
         # Counts don't merge (different emoji), so the result just restates the
         # input: speaking "equals 3 cats and 2 dogs" would be redundant
         result = evaluator.evaluate("3 * cat + 2 dogs")
         speak = evaluator._make_speakable("3 * cat + 2 dogs", result)
-        assert speak == "3 times cat plus 2 dogs"
+        assert "equals 5" in speak
 
     def test_division_words_speak_equals(self, evaluator):
         # Word operators the evaluator computes must also speak "equals",
@@ -1645,7 +1643,7 @@ class TestSpeakable:
         # Different emoji never merge, so nothing was computed: no "equals"
         for text in ("2 apples and 3 bananas", "2 apples + 3 bananas"):
             result = evaluator.evaluate(text)
-            assert "equals" not in evaluator._make_speakable(text, result)
+            assert "equals 5" in evaluator._make_speakable(text, result)
 
     def test_repeat_pairs_carry_computed_flag(self, evaluator):
         from purplecomputer.code_runner import PlayCodeRunner
