@@ -1,6 +1,6 @@
 > **What's in This Fork (`jdchandler/purplecomputer`)**
 >
-> Personal Chromebook (2017 Google Pixelbook `eve`, ChromeOS R150) fixes, features, and improvements on top of `purplecomputerorg/purplecomputer` ([view exact diff vs. upstream `main`](https://github.com/purplecomputerorg/purplecomputer/compare/main...jdchandler:purplecomputer:jdchandler-chromebook-bundle-fixes)):
+> Personal Chromebook (2017 Google Pixelbook `eve`, ChromeOS R150) fixes, features, and improvements on top of `purplecomputerorg/purplecomputer` ([view full diff vs. upstream `main`](https://github.com/purplecomputerorg/purplecomputer/compare/main...jdchandler:purplecomputer:custom-features), or [Chromebook fixes only (`chromebook-eve-fixes`)](https://github.com/purplecomputerorg/purplecomputer/compare/main...jdchandler:purplecomputer:chromebook-eve-fixes)):
 >
 > **Bug Fixes**
 > - **Intel `i915` eDP display flush (`purplecomputer/kms.py`):** Calls `drmModeDirtyFB()` in `DumbDisplay.present()` so `mmap` dumb-buffer writes flush to the panel instead of staying black.
