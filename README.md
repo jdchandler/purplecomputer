@@ -1,10 +1,23 @@
 > **What's in This Fork (`jdchandler/purplecomputer`)**
 >
-> Personal Chromebook (2017 Google Pixelbook `eve`, ChromeOS R150) fixes and Slot C autoboot support on top of `purplecomputerorg/purplecomputer` ([view exact diff vs. upstream `main`](https://github.com/purplecomputerorg/purplecomputer/compare/main...jdchandler:purplecomputer:jdchandler-chromebook-bundle-fixes)):
-> - **Intel `i915` eDP display fix (`purplecomputer/kms.py`):** Calls `drmModeDirtyFB()` in `DumbDisplay.present()` so `mmap` dumb-buffer writes flush to the panel instead of staying black.
-> - **Slot C autoboot & safe exit (`scripts/chromebook/purple-run.sh`, `install-slot.sh`):** Verified internal `KERN-C`/`ROOT-C` autoboot without a USB drive; demotes `KERN-C` cleanly on *Exit to System* / `Ctrl+\` (no `frecon` bootloop); adds `install-slot.sh --purple` and `/usr/local/bin/purple-boot` (`sudo purple-boot` in ChromeOS VT2 or `crosh` post-install to re-enable Purple autoboot after visiting ChromeOS); adds `$DEST/keep-one-try` and display-state logging.
+> Personal Chromebook (2017 Google Pixelbook `eve`, ChromeOS R150) fixes, features, and improvements on top of `purplecomputerorg/purplecomputer` ([view exact diff vs. upstream `main`](https://github.com/purplecomputerorg/purplecomputer/compare/main...jdchandler:purplecomputer:jdchandler-chromebook-bundle-fixes)):
+>
+> **Bug Fixes**
+> - **Intel `i915` eDP display flush (`purplecomputer/kms.py`):** Calls `drmModeDirtyFB()` in `DumbDisplay.present()` so `mmap` dumb-buffer writes flush to the panel instead of staying black.
+> - **Slot C bootloop guard (`scripts/chromebook/purple-run.sh`):** Demotes `KERN-C` cleanly on *Exit to System* / `Ctrl+\` instead of calling `start frecon` (unsupported on ChromeOS R150); adds `$DEST/keep-one-try` and display/backlight state logging.
 > - **GCC 12.2 runtime bundling (`scripts/chromebook/build-bundle.sh`, `common.sh`, `install-slot.sh`):** Bundles pinned conda-forge `libgcc_s.so.1` and `libstdc++.so.6` + licenses for `onnxruntime`/`piper` on ChromeOS.
 > - **System battery detection (`purplecomputer/power_manager.py`, `tests/test_power_manager.py`):** Skips `scope=Device` batteries (e.g., Wacom stylus at `0%`) so the laptop battery reads accurately.
+> - **KMS Display menu visibility (`purplecomputer/backlight.py`, `purplecomputer/rooms/parent_menu.py`):** Enables the Parent Menu *Display* brightness slider via `/sys/class/backlight` even when `xrandr` isn't available.
+>
+> **Features**
+> - **Slot C autoboot & `purple-boot` helper (`scripts/chromebook/install-slot.sh`):** Verified internal `KERN-C`/`ROOT-C` autoboot without a USB drive; adds `install-slot.sh --purple` and `/usr/local/bin/purple-boot` (`sudo purple-boot` in ChromeOS VT2 or `crosh` post-install to re-enable Purple autoboot after visiting ChromeOS).
+> - **Optional trackpad/mouse support (`purplecomputer/trackpad.py`, `settings.py`, `app.py`, `ui.py`, all rooms):** Hard `Trackpad: Off/On` toggle in Parent Menu; unifies left/right clicks and tap-to-click into one general click; supports clicking footer room tabs and `Esc` pill, `ParentMenu`/`Picker` dialogs, `Display` brightness slider, click-and-drag painting in `ArtRoom`, tile playing/dragging in `MusicRoom`, and click actions in `PlayRoom`, `BlocksRoom`, `WriteRoom`, and `FamilyRoom`.
+> - **Fun cursor styles (`purplecomputer/trackpad.py`, `parent_menu.py`):** Parent Menu *Cursor* picker with Classic Arrow, Christmas Tree, Gold Star, Heart, and Rocket cursors.
+> - **Chromebook brightness & media keys (`purplecomputer/input.py`, `keyboard.py`, `app.py`):** Maps Pixelbook `F5`/`F6` (and `KEY_BRIGHTNESS*`) to adjust sysfs backlight brightness (30%–100%), plus `F8`–`F10` for mute/volume.
+> - **Keyboard backlight (`purplecomputer/backlight.py`, `parent_menu.py`, `sleep_screen.py`):** Turns `/sys/class/leds/*kbd_backlight*` on at startup/wake and off during sleep.
+>
+> **Improvements**
+> - **Play Room mixed-emoji math & kid phrases (`purplecomputer/play_eval.py`):** Evaluates mixed-emoji addition (`3 cats + 4 dogs` -> `= 7  (3 🐱 + 4 🐶)`) and subtraction (`5 cats - 2 dogs` -> `= 3  (5 🐱 - 2 🐶)`), plus `half of N` and `double/twice N` phrases.
 > - **Chromebook probe cleanup (`scripts/chromebook/probe.py`, `probe.sh`):** Uses KMS dumb buffers + CRAS audio only.
 
 Note: Purple is source available, **not open source**: see below.
