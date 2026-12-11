@@ -1182,6 +1182,13 @@ class TestComputedLabels:
         result = evaluator.evaluate("2 cats + 3 dogs")
         assert result == "= 5  (2 🐱 + 3 🐶)\n🐱🐱 + 🐶🐶🐶"
 
+    def test_mixed_emoji_subtraction_and_kid_phrases(self, evaluator):
+        assert evaluator.evaluate("5 cats - 2 dogs") == "= 3  (5 🐱 - 2 🐶)\n🐱🐱🐱🐱🐱 - 🐶🐶"
+        assert evaluator.evaluate("half of 10").startswith("= 5")
+        assert evaluator.evaluate("double 6").startswith("= 12")
+        assert "4 🍎" in evaluator.evaluate("half of 8 apples")
+        assert "6 🐱" in evaluator.evaluate("double 3 cats")
+
     def test_n_times_m_word_in_plus_expr(self, evaluator):
         # 2 + 3 * 4 cats = 14 cats (≤20: inline emojis, no abacus)
         result = evaluator.evaluate("2 + 3 * 4 cats")

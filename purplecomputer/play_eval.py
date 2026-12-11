@@ -305,6 +305,7 @@ class SimpleEvaluator:
         had_parens = '(' in text
 
         # Handle parentheses first
+        text = self._normalize_kid_phrases(text)
         text = self._eval_parens(text)
         text = self._hoist_noun(text)
 
@@ -325,6 +326,8 @@ class SimpleEvaluator:
         # Try division/subtraction applied to a noun: "6/2 dogs", "5 - 2 cats"
         if op_noun := self._eval_op_noun(text):
             return self._maybe_add_label(op_noun, had_parens)
+        if mixed_sub := self._eval_mixed_sub_emojis(text):
+            return self._maybe_add_label(mixed_sub, had_parens)
 
         # Try multiplication: "3 * cat", "cat times 5", etc.
         if mult := self._eval_mult(text):
@@ -1159,6 +1162,35 @@ class SimpleEvaluator:
 
     def _format_number_pattern(self, sequence: list[int], sep: str = " ") -> str:
         return sep.join(str(n) for n in sequence)
+
+    @staticmethod
+    def _normalize_kid_phrases(text: str) -> str:
+        """Rewrite kid-friendly 'half of N' and 'double/twice N' phrases into arithmetic."""
+        t = re.sub(r'\bhalf\s+of\s+(\d+(?:\.\d+)?)', r'\1 / 2', text, flags=re.IGNORECASE)
+        t = re.sub(r'\b(?:double|twice)\s+(\d+(?:\.\d+)?)', r'2 * \1', t, flags=re.IGNORECASE)
+        return t
+
+    def _eval_mixed_sub_emojis(self, text: str) -> str | None:
+        """Evaluate mixed-emoji subtraction like '5 cats - 2 dogs' -> '= 3  (5 🐱 - 2 🐶)'."""
+        if '-' not in text:
+            return None
+        parts = [p.strip() for p in text.split('-')]
+        if len(parts) < 2 or any(not p for p in parts):
+            return None
+        parsed = []
+        for p in parts:
+            item = self._parse_emoji(p.lower())
+            if not item:
+                return None
+            e, c, _ = item
+            parsed.append((e, c))
+        if len({e for e, _ in parsed}) < 2:
+            return None
+        total = parsed[0][1] - sum(c for _, c in parsed[1:])
+        self._last_computed = True
+        label = ' - '.join(f"{c} {e}" for e, c in parsed)
+        emojis = ' - '.join(_repeat_emoji(e, c) for e, c in parsed)
+        return f"= {total}  ({label})\n{emojis}"
 
     def _eval_op_noun(self, text: str) -> str | None:
         """A count expression applied to a single noun or color, the analogue of
